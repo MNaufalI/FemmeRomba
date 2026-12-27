@@ -37,7 +37,7 @@ fn show_error_dialog(message: &str) {
         MessageBoxW(
             None,
             PCWSTR(wide.as_ptr()),
-            w!("Desktop Pet Error"),
+            w!("FemmeRomba Error"),
             MB_OK | MB_ICONERROR,
         );
     }

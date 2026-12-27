@@ -1,11 +1,14 @@
 [package]
-name = "femme_roomba"
-version = "1.0.0"
+name = "FemmeRomba"
+version = "1.0.3"
 edition = "2021"
 
 [dependencies]
 gif = "0.14"
 tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
+
+[build-dependencies]
+gif = "0.14"
 
 [dependencies.windows]
 version = "0.58"

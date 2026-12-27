@@ -21,19 +21,20 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
-    DispatchMessageW, GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW, GetTopWindow,
-    GetWindow, GetWindowLongPtrW, GetWindowRect, IsIconic, IsWindowVisible, KillTimer, LoadCursorW,
-    LoadIconW, PostMessageW, PostQuitMessage, RegisterClassExW, RegisterWindowMessageW,
-    SetForegroundWindow, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, TrackPopupMenu,
-    TranslateMessage, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MOVESIZEEND, GWL_EXSTYLE,
-    GWLP_USERDATA, GW_HWNDNEXT, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOPMOST, IDC_HAND,
-    IDI_APPLICATION, MA_NOACTIVATE, MF_CHECKED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNOACTIVATE,
-    TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RIGHTBUTTON, WINDOWPOS, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS, WM_CAPTURECHANGED, WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY,
-    WM_DISPLAYCHANGE, WM_DPICHANGED, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE,
-    WM_NULL, WM_RBUTTONUP, WM_TIMER, WM_USER, WM_WINDOWPOSCHANGING, WNDCLASSEXW, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
+    DispatchMessageW, GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW,
+    GetSystemMetrics, GetTopWindow, GetWindow, GetWindowLongPtrW, GetWindowRect, IsIconic,
+    IsWindowVisible, KillTimer, LoadCursorW, LoadIconW, LoadImageW, PostMessageW, PostQuitMessage,
+    RegisterClassExW, RegisterWindowMessageW, SetForegroundWindow, SetTimer, SetWindowLongPtrW,
+    SetWindowPos, ShowWindow, TrackPopupMenu, TranslateMessage, EVENT_SYSTEM_FOREGROUND,
+    EVENT_SYSTEM_MOVESIZEEND, GWLP_USERDATA, GWL_EXSTYLE, GW_HWNDNEXT, HICON, HWND_BOTTOM,
+    HWND_NOTOPMOST, HWND_TOPMOST, IDC_HAND, IDI_APPLICATION, IMAGE_ICON, LR_SHARED, MA_NOACTIVATE,
+    MF_CHECKED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG, SM_CXICON, SM_CXSMICON, SM_CYICON,
+    SM_CYSMICON, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
+    SW_SHOWNOACTIVATE, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RIGHTBUTTON, WINDOWPOS,
+    WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CAPTURECHANGED, WM_COMMAND, WM_CONTEXTMENU,
+    WM_DESTROY, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE,
+    WM_MOUSEMOVE, WM_NULL, WM_RBUTTONUP, WM_TIMER, WM_USER, WM_WINDOWPOSCHANGING, WNDCLASSEXW,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 use crate::motion::{PetMotionController, ScreenMetrics, WorkArea};
@@ -358,6 +359,8 @@ pub fn run(sprite: Pixmap) -> Result<(), String> {
             cbSize: size_of::<WNDCLASSEXW>() as u32,
             lpfnWndProc: Some(wnd_proc),
             hInstance: hinstance,
+            hIcon: load_app_icon(hinstance, false),
+            hIconSm: load_app_icon(hinstance, true),
             hCursor: LoadCursorW(None, IDC_HAND).unwrap_or_default(),
             lpszClassName: class_name,
             ..Default::default()
@@ -370,7 +373,7 @@ pub fn run(sprite: Pixmap) -> Result<(), String> {
         let hwnd = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
             class_name,
-            w!("Desktop Pet"),
+            w!("FemmeRomba"),
             WS_POPUP,
             0,
             0,
@@ -578,18 +581,55 @@ fn get_effective_screen_metrics(self_hwnd: HWND, anchor: POINT) -> (ScreenMetric
     )
 }
 
+fn load_app_icon(hinstance: HINSTANCE, small: bool) -> HICON {
+    unsafe {
+        let (cx, cy) = if small {
+            (
+                GetSystemMetrics(SM_CXSMICON).max(16),
+                GetSystemMetrics(SM_CYSMICON).max(16),
+            )
+        } else {
+            (
+                GetSystemMetrics(SM_CXICON).max(32),
+                GetSystemMetrics(SM_CYICON).max(32),
+            )
+        };
+
+        if let Ok(handle) = LoadImageW(
+            hinstance,
+            PCWSTR(std::ptr::without_provenance(1)),
+            IMAGE_ICON,
+            cx,
+            cy,
+            LR_SHARED,
+        ) {
+            if !handle.is_invalid() {
+                return HICON(handle.0);
+            }
+        }
+
+        LoadIconW(None, IDI_APPLICATION).unwrap_or_default()
+    }
+}
+
 fn build_tray_data(hwnd: HWND) -> NOTIFYICONDATAW {
+    let hinstance = unsafe {
+        GetModuleHandleW(None)
+            .map(|m| HINSTANCE(m.0))
+            .unwrap_or_default()
+    };
+
     let mut nid = NOTIFYICONDATAW {
         cbSize: size_of::<NOTIFYICONDATAW>() as u32,
         hWnd: hwnd,
         uID: 1,
         uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP,
         uCallbackMessage: WM_TRAYICON,
-        hIcon: unsafe { LoadIconW(None, IDI_APPLICATION).unwrap_or_default() },
+        hIcon: load_app_icon(hinstance, true),
         ..Default::default()
     };
 
-    for (dst, src) in nid.szTip.iter_mut().zip("Desktop Pet".encode_utf16()) {
+    for (dst, src) in nid.szTip.iter_mut().zip("FemmeRomba".encode_utf16()) {
         *dst = src;
     }
     nid
