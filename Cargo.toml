@@ -1,0 +1,32 @@
+[package]
+name = "femme_roomba"
+version = "1.0.0"
+edition = "2021"
+
+[dependencies]
+gif = "0.14"
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
+
+[dependencies.windows]
+version = "0.58"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[profile.release]
+opt-level = "z"      # Ukuran .exe minimal; hot-path rasterizer di-override ke 3 di bawah
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[profile.release.package.tiny-skia]
+opt-level = 3

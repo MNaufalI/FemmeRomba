@@ -1,0 +1,17 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+*.exe
+*.pdb
+
+# Local notes / logs
+CHANGELOG_GEMINI.md
+
+# IDE / Editor / OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+Thumbs.db
+Desktop.ini
+.DS_Store
